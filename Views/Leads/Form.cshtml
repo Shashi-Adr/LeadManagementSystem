@@ -1,0 +1,34 @@
+@model LeadForm
+@{
+    ViewData["Title"] = (string)ViewBag.Title;
+    var isEdit = Model.Id > 0;
+    var counsellors = (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Counsellors;
+}
+
+<div class="card" style="max-width:640px"><div class="card-body">
+    <h5 class="mb-3">@ViewBag.Title</h5>
+    <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : (int?)null)">
+        <div class="row g-3">
+            <div class="col-md-6"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /><span asp-validation-for="Name" class="text-danger small"></span></div>
+            <div class="col-md-6"><label asp-for="Mobile" class="form-label"></label><input asp-for="Mobile" class="form-control" /><span asp-validation-for="Mobile" class="text-danger small"></span></div>
+            <div class="col-md-6"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /><span asp-validation-for="Email" class="text-danger small"></span></div>
+            <div class="col-md-6">
+                <label asp-for="Status" class="form-label"></label>
+                <select asp-for="Status" asp-items="Html.GetEnumSelectList<LeadTemperature>()" class="form-select"></select>
+            </div>
+            <div class="col-md-6"><label asp-for="Source" class="form-label"></label><input asp-for="Source" class="form-control" placeholder="Walk-in, website, referral..." /></div>
+            @if (User.IsAdmin())
+            {
+                <div class="col-md-6">
+                    <label asp-for="AssignedToId" class="form-label"></label>
+                    <select asp-for="AssignedToId" asp-items="counsellors" class="form-select"><option value="">— Unassigned —</option></select>
+                </div>
+            }
+            <div class="col-12"><label asp-for="Remarks" class="form-label"></label><textarea asp-for="Remarks" rows="3" class="form-control"></textarea></div>
+        </div>
+        <div class="mt-3">
+            <button class="btn btn-primary">@(isEdit ? "Save changes" : "Add lead")</button>
+            <a class="btn btn-link" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</div></div>

@@ -1,0 +1,133 @@
+@using System.Text.Json
+@model ReportViewModel
+@{ ViewData["Title"] = Model.Title; }
+
+<div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+        <h4 class="mb-0">@Model.Title</h4>
+        <div class="text-muted small">@Model.Description</div>
+    </div>
+    <a class="btn btn-link btn-sm" asp-action="Index">All reports</a>
+</div>
+
+<form method="get" asp-action="@Model.Action" class="card card-body mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-2"><label class="form-label small mb-1">From</label><input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+        <div class="col-md-2"><label class="form-label small mb-1">To</label><input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+        @if (Model.IsAdmin)
+        {
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Counsellor</label>
+                <select name="counsellorId" class="form-select form-select-sm">
+                    <option value="">All counsellors</option>
+                    @foreach (var c in Model.Counsellors) { <option value="@c.Value" selected="@(Model.CounsellorId.ToString() == c.Value)">@c.Text</option> }
+                </select>
+            </div>
+        }
+        <div class="col-auto">
+            <button class="btn btn-sm btn-primary">Show report</button>
+            <button class="btn btn-sm btn-success" name="export" value="true">Export to Excel</button>
+        </div>
+    </div>
+</form>
+
+@if (Model.Summary.Any())
+{
+    <div class="row g-3 mb-3">
+        @foreach (var s in Model.Summary)
+        {
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="card stat-card h-100"><div class="card-body py-2">
+                    <div class="label">@s.Key</div><div class="value fs-5">@s.Value</div>
+                </div></div>
+            </div>
+        }
+    </div>
+}
+
+<div class="card mb-3"><div class="card-body">
+    <h6>@Model.ChartTitle</h6>
+    @if (Model.Labels.Count == 0 || Model.Series.All(s => s.Data.All(d => d == 0)))
+    {
+        <p class="text-muted mb-0">No data for this period.</p>
+    }
+    else
+    {
+        <div class="chart-wrap"><canvas id="chart"></canvas></div>
+    }
+</div></div>
+
+<div class="card"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead><tr>
+            @for (var i = 0; i < Model.Columns.Count; i++)
+            {
+                var numeric = Model.Rows.Count > 0 && Model.Rows[0][i] is int or decimal;
+                <th class="@(numeric ? "text-end" : "")">@Model.Columns[i]</th>
+            }
+        </tr></thead>
+        <tbody>
+        @foreach (var row in Model.Rows)
+        {
+            <tr>
+            @for (var i = 0; i < row.Count; i++)
+            {
+                var v = row[i];
+                switch (v)
+                {
+                    case DateTime d:
+                        <td class="text-nowrap">@(d.TimeOfDay == TimeSpan.Zero ? d.ToString("dd MMM yyyy") : d.ToString("dd MMM yyyy HH:mm"))</td>
+                        break;
+                    case decimal m:
+                        <td class="text-end">@m.ToString("N2")</td>
+                        break;
+                    case int n:
+                        <td class="text-end">@n</td>
+                        break;
+                    default:
+                        <td>@v</td>
+                        break;
+                }
+            }
+            </tr>
+        }
+        @if (Model.Rows.Count == 0)
+        {
+            <tr><td colspan="@Model.Columns.Count" class="text-center text-muted py-4">No records for this period.</td></tr>
+        }
+        </tbody>
+    </table>
+</div></div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        const el = document.getElementById('chart');
+        if (el) {
+            const labels = @Html.Raw(JsonSerializer.Serialize(Model.Labels));
+            const series = @Html.Raw(JsonSerializer.Serialize(Model.Series.Select(s => new { name = s.Name, data = s.Data })));
+            const stacked = @(Model.Stacked ? "true" : "false");
+            const type = '@Model.ChartType';
+            const semantic = { Hot: '#d92d20', Warm: '#f79009', Cold: '#2e90fa', Converted: '#12b76a',
+                               Done: '#12b76a', Pending: '#2e90fa', Overdue: '#d92d20' };
+            const fallback = ['#1f3a5f', '#12b76a', '#f79009', '#7a5af8', '#2e90fa', '#d92d20'];
+            new Chart(el, {
+                type: type,
+                data: {
+                    labels: labels,
+                    datasets: series.map((s, i) => {
+                        const c = semantic[s.name] || fallback[i % fallback.length];
+                        return { label: s.name, data: s.data, backgroundColor: c, borderColor: c,
+                                 tension: .25, fill: false, borderWidth: type === 'line' ? 2 : 0, borderRadius: 3 };
+                    })
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { display: series.length > 1, position: 'bottom' } },
+                    scales: { x: { stacked: stacked }, y: { stacked: stacked, beginAtZero: true } }
+                }
+            });
+        }
+    </script>
+}

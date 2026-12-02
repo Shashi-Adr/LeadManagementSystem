@@ -1,0 +1,116 @@
+@model LeadListViewModel
+@{
+    ViewData["Title"] = "Leads";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var admin = User.IsAdmin();
+    Dictionary<string, string> PageRoute(int p)
+    {
+        var d = new Dictionary<string, string> { ["page"] = p.ToString() };
+        if (!string.IsNullOrWhiteSpace(Model.Q)) d["q"] = Model.Q;
+        if (Model.Status.HasValue) d["status"] = Model.Status.Value.ToString();
+        if (Model.CounsellorId.HasValue) d["counsellorId"] = Model.CounsellorId.Value.ToString();
+        if (!string.IsNullOrWhiteSpace(Model.State)) d["state"] = Model.State;
+        return d;
+    }
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="m-0">Leads <span class="text-muted fs-6">(@Model.TotalCount)</span></h4>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-primary" asp-action="Import">Import from Excel</a>
+        <a class="btn btn-primary" asp-action="Create">+ Add lead</a>
+    </div>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3"><input name="q" value="@Model.Q" class="form-control" placeholder="Search name or mobile" /></div>
+    <div class="col-md-2">
+        <select name="status" class="form-select">
+            <option value="">All status</option>
+            @foreach (var s in Enum.GetValues<LeadTemperature>())
+            {
+                <option value="@s" selected="@(Model.Status == s)">@s</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="state" class="form-select">
+            <option value="">Leads &amp; students</option>
+            <option value="open" selected="@(Model.State == "open")">Open leads</option>
+            <option value="converted" selected="@(Model.State == "converted")">Students</option>
+        </select>
+    </div>
+    @if (admin)
+    {
+        <div class="col-md-3">
+            <select name="counsellorId" class="form-select">
+                <option value="">All counsellors</option>
+                <option value="0" selected="@(Model.CounsellorId == 0)">Unassigned</option>
+                @foreach (var c in Model.Counsellors)
+                {
+                    <option value="@c.Value" selected="@(Model.CounsellorId.ToString() == c.Value)">@c.Text</option>
+                }
+            </select>
+        </div>
+    }
+    <div class="col-auto"><button class="btn btn-outline-secondary">Filter</button> <a class="btn btn-link" asp-action="Index">Reset</a></div>
+</form>
+
+<form asp-action="Assign" method="post">
+    <input type="hidden" name="returnUrl" value="@returnUrl" />
+    @if (admin)
+    {
+        <div class="card mb-3"><div class="card-body py-2 d-flex align-items-center gap-2">
+            <span class="small text-muted">With selected:</span>
+            <select name="counsellorId" class="form-select form-select-sm w-auto" required>
+                <option value="">Assign to...</option>
+                @foreach (var c in Model.Counsellors) { <option value="@c.Value">@c.Text</option> }
+            </select>
+            <button class="btn btn-sm btn-primary">Assign</button>
+        </div></div>
+    }
+
+    <div class="card"><div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr>
+                @if (admin) { <th style="width:32px"><input type="checkbox" id="all" class="form-check-input" /></th> }
+                <th>Lead</th><th>Mobile</th><th>Status</th><th>Counsellor</th><th>Source</th><th>Created</th><th></th>
+            </tr></thead>
+            <tbody>
+            @foreach (var l in Model.Leads)
+            {
+                <tr>
+                    @if (admin) { <td><input type="checkbox" name="ids" value="@l.Id" class="form-check-input row-check" /></td> }
+                    <td><a asp-action="Details" asp-route-id="@l.Id">@l.Name</a></td>
+                    <td>@l.Mobile</td>
+                    <td><partial name="_StatusBadge" model="l" /></td>
+                    <td>@(l.AssignedTo?.FullName ?? "—")</td>
+                    <td class="text-muted">@l.Source</td>
+                    <td>@l.CreatedAt.ToString("dd MMM yyyy")</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@l.Id">Open</a></td>
+                </tr>
+            }
+            @if (!Model.Leads.Any())
+            {
+                <tr><td colspan="@(admin ? 8 : 7)" class="text-center text-muted py-4">No leads found.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div></div>
+</form>
+
+@if (Model.TotalPages > 1)
+{
+    <nav class="mt-3"><ul class="pagination pagination-sm">
+        <li class="page-item @(Model.Page == 1 ? "disabled" : "")"><a class="page-link" asp-action="Index" asp-all-route-data="PageRoute(Model.Page - 1)">Prev</a></li>
+        <li class="page-item disabled"><span class="page-link">Page @Model.Page of @Model.TotalPages</span></li>
+        <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")"><a class="page-link" asp-action="Index" asp-all-route-data="PageRoute(Model.Page + 1)">Next</a></li>
+    </ul></nav>
+}
+
+@section Scripts {
+    <script>
+        document.getElementById('all')?.addEventListener('change', e =>
+            document.querySelectorAll('.row-check').forEach(c => c.checked = e.target.checked));
+    </script>
+}

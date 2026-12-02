@@ -1,0 +1,10 @@
+@model Lead
+@if (Model.IsConverted)
+{
+    <span class="badge badge-converted">Student</span>
+}
+else
+{
+    var css = Model.Status switch { LeadTemperature.Hot => "badge-hot", LeadTemperature.Warm => "badge-warm", _ => "badge-cold" };
+    <span class="badge @css">@Model.Status</span>
+}

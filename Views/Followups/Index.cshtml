@@ -1,0 +1,85 @@
+@model List<Followup>
+@{
+    ViewData["Title"] = "Followups";
+    string tab = ViewBag.Tab;
+    int? cid = ViewBag.CounsellorId;
+    var admin = User.IsAdmin();
+    var counsellors = (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Counsellors;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var today = DateTime.Today;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="m-0">Followups</h4>
+    @if (admin)
+    {
+        <form method="get" class="d-flex gap-2">
+            <input type="hidden" name="tab" value="@tab" />
+            <select name="counsellorId" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All counsellors</option>
+                @foreach (var c in counsellors) { <option value="@c.Value" selected="@(cid.ToString() == c.Value)">@c.Text</option> }
+            </select>
+        </form>
+    }
+</div>
+
+<ul class="nav nav-pills mb-3">
+    @{
+        async Task Tab(string key, string label, object count, string badge)
+        {
+            <li class="nav-item"><a class="nav-link @(tab == key ? "active" : "")" asp-action="Index" asp-route-tab="@key" asp-route-counsellorId="@cid">@label <span class="badge @badge">@count</span></a></li>
+        }
+    }
+    @{ await Tab("today", "Today", (object)ViewBag.CountToday, "bg-primary"); }
+    @{ await Tab("overdue", "Overdue", (object)ViewBag.CountOverdue, "bg-danger"); }
+    @{ await Tab("upcoming", "Upcoming", (object)ViewBag.CountUpcoming, "bg-secondary"); }
+    @{ await Tab("done", "Done", (object)ViewBag.CountDone, "bg-success"); }
+</ul>
+
+<div class="card"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead><tr>
+            <th>Due</th><th>Lead</th><th>Mobile</th>
+            @if (admin) { <th>Counsellor</th> }
+            <th>Notes</th>
+            @if (tab == "done") { <th>Outcome</th><th>Completed</th> } else { <th style="min-width:340px">Complete</th> }
+        </tr></thead>
+        <tbody>
+        @foreach (var f in Model)
+        {
+            <tr>
+                <td class="text-nowrap @(f.Status == FollowupStatus.Pending && f.DueDate.Date < today ? "text-danger fw-semibold" : "")">@f.DueDate.ToString("dd MMM yyyy HH:mm")</td>
+                <td><a asp-controller="Leads" asp-action="Details" asp-route-id="@f.LeadId">@f.Lead.Name</a> <partial name="_StatusBadge" model="f.Lead" /></td>
+                <td>@f.Lead.Mobile</td>
+                @if (admin) { <td>@f.Counsellor.FullName</td> }
+                <td class="text-muted">@f.Notes</td>
+                @if (tab == "done")
+                {
+                    <td>@f.Outcome</td>
+                    <td class="text-nowrap">@f.CompletedAt?.ToString("dd MMM yyyy HH:mm")</td>
+                }
+                else
+                {
+                    <td>
+                        <form asp-action="Complete" method="post" class="d-flex flex-wrap gap-1">
+                            <input type="hidden" name="id" value="@f.Id" />
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <input name="outcome" class="form-control form-control-sm" style="width:150px" placeholder="Outcome" maxlength="500" />
+                            <select name="newStatus" class="form-select form-select-sm" style="width:90px" title="Update lead status">
+                                <option value="">Status</option>
+                                @foreach (var s in Enum.GetValues<LeadTemperature>()) { <option value="@s">@s</option> }
+                            </select>
+                            <input type="datetime-local" name="nextDue" class="form-control form-control-sm" style="width:175px" title="Schedule next followup (optional)" />
+                            <button class="btn btn-sm btn-success">Done</button>
+                        </form>
+                    </td>
+                }
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="7" class="text-center text-muted py-4">Nothing here.</td></tr>
+        }
+        </tbody>
+    </table>
+</div></div>

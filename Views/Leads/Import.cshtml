@@ -1,0 +1,70 @@
+@model ImportResult
+@{
+    ViewData["Title"] = "Import leads";
+    var counsellors = (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Counsellors;
+}
+
+<h4 class="mb-3">Import leads from Excel</h4>
+
+@if (Model.Done)
+{
+    <div class="alert alert-success">
+        <b>@Model.Imported</b> lead(s) imported.
+        @if (Model.Duplicates > 0) { <span> <b>@Model.Duplicates</b> skipped because the mobile number already exists.</span> }
+        @if (Model.Errors.Count > 0) { <span> <b>@Model.Errors.Count</b> row(s) had problems.</span> }
+    </div>
+}
+@if (Model.Errors.Count > 0)
+{
+    <div class="alert alert-warning">
+        <div class="fw-semibold mb-1">@(Model.Done ? "These rows were not imported:" : "Import failed:")</div>
+        <ul class="mb-0">
+            @foreach (var e in Model.Errors.Take(100)) { <li>@e</li> }
+        </ul>
+        @if (Model.Errors.Count > 100) { <div class="small mt-1">…and @(Model.Errors.Count - 100) more.</div> }
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card"><div class="card-body">
+            <form method="post" asp-action="Import" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label class="form-label">Excel file (.xlsx)</label>
+                    <input type="file" name="file" accept=".xlsx" class="form-control" required />
+                </div>
+                @if (User.IsAdmin())
+                {
+                    <div class="mb-3">
+                        <label class="form-label">Assign imported leads to</label>
+                        <select name="counsellorId" class="form-select">
+                            <option value="">— Leave unassigned —</option>
+                            @foreach (var c in counsellors) { <option value="@c.Value">@c.Text</option> }
+                        </select>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted small">Imported leads are assigned to you.</p>
+                }
+                <button class="btn btn-primary">Upload &amp; import</button>
+            </form>
+        </div></div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card"><div class="card-body">
+            <h6>File format</h6>
+            <p class="small text-muted mb-2">First row must be the header. Columns:</p>
+            <table class="table table-sm small">
+                <thead><tr><th>Lead Name</th><th>Mobile</th><th>Lead Status</th></tr></thead>
+                <tbody><tr><td>Rahul Sharma</td><td>9876543210</td><td>Hot</td></tr></tbody>
+            </table>
+            <ul class="small text-muted">
+                <li>Status must be Hot, Warm or Cold (blank = Cold).</li>
+                <li>Mobile must be 10 digits (+91 / leading 0 is removed).</li>
+                <li>Mobile numbers already in the system are skipped.</li>
+            </ul>
+            <a asp-action="Template" class="btn btn-sm btn-outline-primary">Download template</a>
+        </div></div>
+    </div>
+</div>

@@ -1,0 +1,25 @@
+@{ ViewData["Title"] = "Reports"; }
+
+<h4 class="mb-3">Reports</h4>
+<p class="text-muted">Every report has a date filter, a graph, and an Excel export.</p>
+
+<div class="row g-3">
+    @{
+        async Task R(string action, string title, string text)
+        {
+            <div class="col-md-6 col-xl-4">
+                <a class="text-decoration-none" asp-action="@action">
+                    <div class="card h-100"><div class="card-body">
+                        <h6 class="text-dark">@title</h6>
+                        <p class="small text-muted mb-0">@text</p>
+                    </div></div>
+                </a>
+            </div>
+        }
+    }
+    @{ await R("LeadStatus", "Lead report - status wise", "Hot, warm, cold and converted leads per counsellor."); }
+    @{ await R("Conversion", "Lead converted to student", "Who converted, when, how fast, and what they paid."); }
+    @{ await R("Payments", "Payment report", "Every payment received, by mode and over time."); }
+    @{ await R("Followups", "Followup report", "Done, pending and overdue followups per counsellor."); }
+    @{ await R("Sales", "Sale report", "Admissions, sale value and collections per counsellor."); }
+</div>

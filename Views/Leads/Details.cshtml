@@ -1,0 +1,167 @@
+@model Lead
+@{
+    ViewData["Title"] = Model.Name;
+    var admin = User.IsAdmin();
+    var counsellors = (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Counsellors;
+    var totalPaid = Model.Payments.Sum(p => p.Amount);
+    var nextDay = DateTime.Today.AddDays(1).AddHours(10).ToString("yyyy-MM-ddTHH:mm");
+    var nowStr = DateTime.Now.ToString("yyyy-MM-ddTHH:mm");
+    var returnUrl = Url.Action("Details", "Leads", new { id = Model.Id });
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="m-0">@Model.Name <partial name="_StatusBadge" model="Model" /></h4>
+    <div>
+        <a class="btn btn-outline-primary btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+        <a class="btn btn-link btn-sm" asp-action="Index">Back to leads</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card mb-3"><div class="card-body">
+            <h6>Lead details</h6>
+            <dl class="row small mb-0">
+                <dt class="col-5">Mobile</dt><dd class="col-7">@Model.Mobile</dd>
+                <dt class="col-5">Email</dt><dd class="col-7">@(Model.Email ?? "—")</dd>
+                <dt class="col-5">Status</dt><dd class="col-7">@Model.Status</dd>
+                <dt class="col-5">Counsellor</dt><dd class="col-7">@(Model.AssignedTo?.FullName ?? "Unassigned")</dd>
+                <dt class="col-5">Source</dt><dd class="col-7">@(Model.Source ?? "—")</dd>
+                <dt class="col-5">Created</dt><dd class="col-7">@Model.CreatedAt.ToString("dd MMM yyyy")</dd>
+                <dt class="col-5">Remarks</dt><dd class="col-7">@(Model.Remarks ?? "—")</dd>
+            </dl>
+        </div></div>
+
+        @if (admin)
+        {
+            <div class="card mb-3"><div class="card-body">
+                <h6>Assign lead</h6>
+                <form asp-action="Assign" method="post" class="d-flex gap-2">
+                    <input type="hidden" name="ids" value="@Model.Id" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <select name="counsellorId" class="form-select form-select-sm" required>
+                        <option value="">Select counsellor...</option>
+                        @foreach (var c in counsellors)
+                        {
+                            <option value="@c.Value" selected="@(Model.AssignedToId.ToString() == c.Value)">@c.Text</option>
+                        }
+                    </select>
+                    <button class="btn btn-sm btn-primary">Assign</button>
+                </form>
+            </div></div>
+        }
+
+        @if (Model.IsConverted && Model.Student != null)
+        {
+            <div class="card border-success border-1"><div class="card-body">
+                <h6 class="text-success">Student</h6>
+                <dl class="row small mb-0">
+                    <dt class="col-5">Admission</dt><dd class="col-7">@Model.Student.AdmissionDate.ToString("dd MMM yyyy")</dd>
+                    <dt class="col-5">Course</dt><dd class="col-7">@(Model.Student.Course ?? "—")</dd>
+                    <dt class="col-5">Total fee</dt><dd class="col-7">₹ @Model.Student.TotalFee.ToString("N2")</dd>
+                    <dt class="col-5">Paid</dt><dd class="col-7">₹ @totalPaid.ToString("N2")</dd>
+                    <dt class="col-5">Balance</dt><dd class="col-7">₹ @((Model.Student.TotalFee - totalPaid).ToString("N2"))</dd>
+                </dl>
+            </div></div>
+        }
+        else
+        {
+            <div class="card"><div class="card-body">
+                <h6>Convert to student</h6>
+                @if (!Model.Payments.Any())
+                {
+                    <p class="small text-muted mb-0">Receive a payment first. Once a payment is recorded you can convert this lead into a student.</p>
+                }
+                else
+                {
+                    <p class="small text-muted">Payment received so far: <b>₹ @totalPaid.ToString("N2")</b></p>
+                    <form asp-action="Convert" method="post">
+                        <input type="hidden" name="leadId" value="@Model.Id" />
+                        <div class="mb-2"><label class="form-label small">Course / batch</label><input name="course" class="form-control form-control-sm" /></div>
+                        <div class="mb-2"><label class="form-label small">Total course fee (₹)</label><input name="totalFee" type="number" step="0.01" min="1" value="@totalPaid.ToString("0.##")" class="form-control form-control-sm" required /></div>
+                        <button class="btn btn-success btn-sm">Convert to student</button>
+                    </form>
+                }
+            </div></div>
+        }
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card mb-3"><div class="card-body">
+            <h6>Followups</h6>
+            @if (!Model.IsConverted)
+            {
+                <form asp-controller="Followups" asp-action="Add" method="post" class="row g-2 mb-3 align-items-end">
+                    <input type="hidden" name="leadId" value="@Model.Id" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <div class="col-md-3"><label class="form-label small">Next followup</label><input type="datetime-local" name="dueDate" value="@nextDay" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-4"><label class="form-label small">Notes</label><input name="notes" class="form-control form-control-sm" maxlength="500" /></div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Lead status</label>
+                        <select name="newStatus" class="form-select form-select-sm">
+                            <option value="">Keep (@Model.Status)</option>
+                            @foreach (var s in Enum.GetValues<LeadTemperature>()) { <option value="@s">@s</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Add</button></div>
+                </form>
+            }
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Due</th><th>Counsellor</th><th>Notes</th><th>Status</th><th>Outcome</th></tr></thead>
+                <tbody>
+                @foreach (var f in Model.Followups.OrderByDescending(x => x.DueDate))
+                {
+                    <tr>
+                        <td class="text-nowrap">@f.DueDate.ToString("dd MMM yyyy HH:mm")</td>
+                        <td>@f.Counsellor.FullName</td>
+                        <td>@f.Notes</td>
+                        <td>
+                            @if (f.Status == FollowupStatus.Done) { <span class="badge bg-success">Done</span> }
+                            else if (f.DueDate.Date < DateTime.Today) { <span class="badge bg-danger">Overdue</span> }
+                            else { <span class="badge bg-secondary">Pending</span> }
+                        </td>
+                        <td>@f.Outcome</td>
+                    </tr>
+                }
+                @if (!Model.Followups.Any()) { <tr><td colspan="5" class="text-muted text-center py-3">No followups yet.</td></tr> }
+                </tbody>
+            </table></div>
+            <div class="small mt-2"><a asp-controller="Followups" asp-action="Index">Open followup list to complete followups</a></div>
+        </div></div>
+
+        <div class="card"><div class="card-body">
+            <h6>Payments <span class="text-muted small">— total ₹ @totalPaid.ToString("N2")</span></h6>
+            <form asp-action="AddPayment" method="post" class="row g-2 mb-3 align-items-end">
+                <input type="hidden" name="leadId" value="@Model.Id" />
+                <div class="col-md-2"><label class="form-label small">Amount (₹)</label><input type="number" step="0.01" min="0.01" name="amount" class="form-control form-control-sm" required /></div>
+                <div class="col-md-2">
+                    <label class="form-label small">Mode</label>
+                    <select name="mode" class="form-select form-select-sm">
+                        @foreach (var m in new[] { "Cash", "UPI", "Card", "Bank Transfer", "Cheque" }) { <option>@m</option> }
+                    </select>
+                </div>
+                <div class="col-md-3"><label class="form-label small">Reference no.</label><input name="referenceNo" class="form-control form-control-sm" maxlength="100" /></div>
+                <div class="col-md-3"><label class="form-label small">Date</label><input type="datetime-local" name="paymentDate" value="@nowStr" class="form-control form-control-sm" /></div>
+                <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">Receive</button></div>
+                <div class="col-12"><input name="remarks" class="form-control form-control-sm" placeholder="Remarks (optional)" maxlength="300" /></div>
+            </form>
+            <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Receipt</th><th>Date</th><th>Mode</th><th>Reference</th><th>Received by</th><th class="text-end">Amount</th></tr></thead>
+                <tbody>
+                @foreach (var p in Model.Payments.OrderByDescending(x => x.PaymentDate))
+                {
+                    <tr>
+                        <td>RCP-@p.Id.ToString("D6")</td>
+                        <td>@p.PaymentDate.ToString("dd MMM yyyy HH:mm")</td>
+                        <td>@p.Mode</td>
+                        <td>@p.ReferenceNo</td>
+                        <td>@p.ReceivedBy.FullName</td>
+                        <td class="text-end">₹ @p.Amount.ToString("N2")</td>
+                    </tr>
+                }
+                @if (!Model.Payments.Any()) { <tr><td colspan="6" class="text-muted text-center py-3">No payments received.</td></tr> }
+                </tbody>
+            </table></div>
+        </div></div>
+    </div>
+</div>

@@ -1,0 +1,20 @@
+<button type="button" id="chatFab" class="chat-fab" title="Chat with LeadBot" aria-label="Open chat">💬</button>
+
+<div id="chatPanel" class="chat-panel d-none" role="dialog" aria-label="LeadBot chat">
+    <div class="chat-header">
+        <div>
+            <div class="fw-semibold">LeadBot</div>
+            <div class="small opacity-75">@(User.IsAdmin() ? "Admin assistant" : "Counsellor assistant")</div>
+        </div>
+        <div class="d-flex gap-1">
+            <button type="button" id="chatClear" class="btn btn-sm btn-outline-light" title="Clear chat">Clear</button>
+            <button type="button" id="chatClose" class="btn btn-sm btn-outline-light" title="Close" aria-label="Close">✕</button>
+        </div>
+    </div>
+    <div id="chatLog" class="chat-log"></div>
+    <div id="chatChips" class="chat-chips"></div>
+    <form id="chatForm" asp-controller="Agent" asp-action="Ask" method="post" class="chat-form">
+        <input id="chatInput" class="form-control form-control-sm" placeholder="Ask LeadBot..." autocomplete="off" maxlength="200" />
+        <button class="btn btn-sm btn-primary">Send</button>
+    </form>
+</div>

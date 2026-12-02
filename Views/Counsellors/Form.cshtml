@@ -1,0 +1,23 @@
+@model CounsellorForm
+@{
+    ViewData["Title"] = (string)ViewBag.Title;
+    var isEdit = Model.Id > 0;
+}
+
+<div class="card" style="max-width:560px"><div class="card-body">
+    <h5 class="mb-3">@ViewBag.Title</h5>
+    <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : (int?)null)">
+        <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+        <div class="mb-3"><label asp-for="FullName" class="form-label"></label><input asp-for="FullName" class="form-control" /><span asp-validation-for="FullName" class="text-danger small"></span></div>
+        <div class="mb-3"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /><span asp-validation-for="Email" class="text-danger small"></span></div>
+        <div class="mb-3"><label asp-for="Mobile" class="form-label"></label><input asp-for="Mobile" class="form-control" /><span asp-validation-for="Mobile" class="text-danger small"></span></div>
+        <div class="mb-3">
+            <label asp-for="Password" class="form-label">@(isEdit ? "New password (leave blank to keep current)" : "Password")</label>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" />
+            <span asp-validation-for="Password" class="text-danger small"></span>
+        </div>
+        <div class="form-check mb-3"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label">Active (can log in)</label></div>
+        <button class="btn btn-primary">@(isEdit ? "Save changes" : "Register")</button>
+        <a class="btn btn-link" asp-action="Index">Cancel</a>
+    </form>
+</div></div>
